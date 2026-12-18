@@ -16,8 +16,8 @@
 var TIPOS = {
   note: {
     aba: 'Notas',
-    campos: ['id', 'title', 'folderId', 'tags', 'pinned', 'order', 'created', 'updated', 'deletedAt', 'purged', 'rev', 'html'],
-    titulos: ['ID', 'Título', 'Pasta (ID)', 'Tags (IDs)', 'Fixada', 'Ordem', 'Criada', 'Atualizada', 'Na lixeira desde', 'Apagada', 'Revisão', 'Conteúdo (HTML)']
+    campos: ['id', 'title', 'folderId', 'tags', 'pinned', 'order', 'created', 'updated', 'deletedAt', 'purged', 'rev', 'archived', 'html'],
+    titulos: ['ID', 'Título', 'Pasta (ID)', 'Tags (IDs)', 'Fixada', 'Ordem', 'Criada', 'Atualizada', 'Na lixeira desde', 'Apagada', 'Revisão', 'Arquivada', 'Conteúdo (HTML)']
   },
   folder: {
     aba: 'Pastas',
@@ -31,7 +31,7 @@ var TIPOS = {
   }
 };
 var NUMEROS = ['order', 'created', 'updated', 'deletedAt', 'rev'];
-var BOOLEANOS = ['pinned', 'purged', 'deleted'];
+var BOOLEANOS = ['pinned', 'purged', 'deleted', 'archived'];
 var LISTAS = ['tags'];
 var NULOS = ['folderId', 'parentId', 'color', 'deletedAt'];
 var PEDACO = 45000; // caracteres por célula (limite do Sheets é 50.000)
@@ -67,7 +67,12 @@ function aba(t) {
     sh = ss.insertSheet(t.aba);
     sh.getRange(1, 1, 1, t.titulos.length).setValues([t.titulos]).setFontWeight('bold');
     sh.setFrozenRows(1);
-  } else if (sh.getLastColumn() < t.titulos.length) {
+  } else if (t.aba === 'Notas' && String(sh.getRange(1, 12).getValue()) === 'Conteúdo (HTML)') {
+    // planilha antiga: abre a coluna "Arquivada" antes do conteúdo, sem mexer nos dados
+    sh.insertColumnBefore(12);
+    sh.getRange(1, 12).setValue('Arquivada').setFontWeight('bold');
+  }
+  if (sh.getLastColumn() < t.titulos.length) {
     sh.getRange(1, 1, 1, t.titulos.length).setValues([t.titulos]).setFontWeight('bold');
   }
   return sh;

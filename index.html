@@ -259,6 +259,21 @@ svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.7;stroke
 .lix svg{width:13px;height:13px}
 @media (hover:none){.lix{color:var(--muted);width:30px;height:30px}}
 .content ul.check li{padding-right:30px}
+
+.note .nmenu{position:absolute;top:8px;right:6px;width:28px;height:28px;border-radius:7px;display:grid;place-items:center;color:var(--muted);opacity:0;z-index:1}
+.note:hover .nmenu,.note .nmenu:focus-visible,.note .nmenu.on{opacity:1}
+.note .nmenu:hover,.note .nmenu.on{background:var(--hover);color:var(--fg)}
+@media (hover:none){.note .nmenu{opacity:1}}
+.cards .note h3{padding-right:24px}
+.rows .note .nmenu{position:static;order:9;opacity:1;flex:none}
+.pop.nmpop{max-height:min(72vh,480px);width:260px}
+.pop .mh{font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);padding:8px 8px 4px}
+.pop .msep{height:1px;background:var(--line);margin:6px 0}
+.pop .row svg{width:16px;height:16px}
+.pop .row .rn{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pop .row .ck{margin-left:auto}
+.pop .hint{font-size:12px;color:var(--muted);padding:6px 8px}
+.toast{width:max-content;max-width:calc(100% - 32px)}
 </style>
 </head>
 <body>
@@ -305,6 +320,8 @@ svg{width:18px;height:18px;stroke:currentColor;fill:none;stroke-width:1.7;stroke
 'use strict';
 /* ================= ícones ================= */
 const I = {
+  archive:'<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1"/><path d="M5 9v10h14V9M10 13h4"/></svg>',
+  dots3:'<svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></svg>',
   menu:'<svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>',
   search:'<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>',
   plus:'<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
@@ -370,7 +387,8 @@ const F=id=>id?FL().find(f=>f.id===id):undefined;
 const T=id=>TL().find(t=>t.id===id);
 const kids=pid=>FL().filter(f=>(f.parentId||null)===(pid||null)).sort((a,b)=>(a.order||0)-(b.order||0)||a.name.localeCompare(b.name));
 const desc=id=>{const out=[id];kids(id).forEach(k=>out.push(...desc(k.id)));return out};
-const live=()=>S.notes.filter(n=>!n.deletedAt&&!n.purged);
+const live=()=>S.notes.filter(n=>!n.deletedAt&&!n.purged&&!n.archived);
+const arquivadas=()=>S.notes.filter(n=>n.archived&&!n.deletedAt&&!n.purged);
 const trashed=()=>S.notes.filter(n=>n.deletedAt&&!n.purged);
 const dot=c=>`<span class="dot${c?' c':''}" style="${c?'background:'+esc(c):''}"></span>`;
 const fmt=t=>{const d=new Date(t),now=new Date();const o=d.getFullYear()===now.getFullYear()?{day:'numeric',month:'short'}:{day:'numeric',month:'short',year:'2-digit'};return d.toLocaleDateString('pt-BR',o).replace(/\./g,'')};
@@ -489,7 +507,7 @@ function renderSide(){
   h+=`<div class="sec">Tags<button data-add="tag" aria-label="Nova tag">${I.plus}</button></div>`;
   h+=TL().map(t=>`<button class="item ${v.type==='tag'&&v.id===t.id?'on':''}" data-go="tag" data-id="${t.id}" data-dtag="${t.id}">${dot(t.color)}<span class="nm">#${esc(t.name)}</span><span class="n">${L.filter(n=>n.tags.includes(t.id)).length}</span><span class="sh" data-sh="tag" data-id="${t.id}" role="button" aria-label="Arrastar tag"><svg viewBox="0 0 24 24"><circle cx="9" cy="6" r="1.3"/><circle cx="15" cy="6" r="1.3"/><circle cx="9" cy="12" r="1.3"/><circle cx="15" cy="12" r="1.3"/><circle cx="9" cy="18" r="1.3"/><circle cx="15" cy="18" r="1.3"/></svg></span><span class="ed" data-edit="tag" data-id="${t.id}" role="button" aria-label="Editar tag">${I.dots}</span></button>`).join('');
   if(!TL().length) h+=`<div style="font-size:13px;color:var(--faint);padding:4px 8px">Nenhuma tag ainda</div>`;
-  h+=`<div style="height:12px"></div><button class="item ${v.type==='trash'?'on':''}" data-go="trash">${I.trash}Lixeira<span class="n">${trashed().length}</span></button>`;
+  h+=`<div style="height:12px"></div><button class="item ${v.type==='archive'?'on':''}" data-go="archive">${I.archive}Arquivadas<span class="n">${arquivadas().length}</span></button><button class="item ${v.type==='trash'?'on':''}" data-go="trash">${I.trash}Lixeira<span class="n">${trashed().length}</span></button>`;
   $('#sideList').innerHTML=h;
 }
 $('#sideList').addEventListener('click',e=>{
@@ -508,7 +526,7 @@ $('#sideList').addEventListener('click',e=>{
 /* ================= lista ================= */
 function visible(){
   const v=ui.view;
-  let arr=v.type==='trash'?trashed():live();
+  let arr=v.type==='trash'?trashed():v.type==='archive'?arquivadas():live();
   if(v.type==='folder')arr=v.id===null?arr.filter(n=>!F(n.folderId)):arr.filter(n=>desc(v.id).includes(n.folderId));
   if(v.type==='tag')arr=arr.filter(n=>n.tags.includes(v.id));
   if(ui.sel.size)arr=arr.filter(n=>n.tags.some(t=>ui.sel.has(t)));
@@ -522,7 +540,7 @@ function noteHTML(n){
   const tags=n.tags.map(T).filter(Boolean).map(t=>`<span class="mini">${dot(t.color)}${esc(t.name)}</span>`).join('');
   const left=trash?Math.max(1,30-Math.floor((Date.now()-n.deletedAt)/DAY)):0;
   const showF=f&&!(ui.view.type==='folder'&&ui.view.id===f.id);
-  return `<div class="note" data-note="${n.id}" ${trash?'':'draggable="true"'} tabindex="0">
+  return `<div class="note" data-note="${n.id}" ${trash?'':'draggable="true"'} tabindex="0">${trash?'':`<button class="nmenu" data-menu="${n.id}" aria-label="Opções da nota" title="Opções">${I.dots3}</button>`}
     <h3>${n.pinned&&!trash?I.pin:''}<span>${esc(n.title||'Sem título')}</span></h3>
     <p>${esc(txt(n.html).slice(0,220))||'Nota vazia'}</p>
     <div class="meta">${showF?`<span class="mini f">${dot(f.color)}${esc(f.name)}</span>`:''}${tags}<span class="date">${trash?`apaga em ${left}d`:fmt(n.updated)}</span></div>
@@ -535,8 +553,10 @@ function renderList(){
   if(v.type==='folder'){const f=F(v.id);title=f?f.name:'Sem pasta';c=f?f.color:''}
   if(v.type==='tag'){const t=T(v.id);title='#'+(t?t.name:'');c=t?t.color:''}
   if(v.type==='trash')title='Lixeira';
+  if(v.type==='archive')title='Arquivadas';
   $('#vTitle').innerHTML=(v.type==='folder'||v.type==='tag'?dot(c):'')+`<span style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(title)}</span>`;
   $('#vSub').textContent=`${arr.length} ${arr.length===1?'nota':'notas'}`+(ui.sel.size?` · com ${ui.sel.size>1?'qualquer uma das tags':'a tag'} selecionada${ui.sel.size>1?'s':''}`:'');
+  if(!arr.length&&v.type==='archive'){box.innerHTML='<div class="empty"><b>Nenhuma nota arquivada</b>Use o menu ⋯ de uma nota e escolha Arquivar. Ela some das outras telas e fica guardada aqui.</div>';return}
   if(!arr.length){
     const first=!S.notes.length&&!ui.q&&!ui.sel.size;
     box.innerHTML=v.type==='trash'?`<div class="empty"><b>Lixeira vazia</b>Notas apagadas ficam aqui por 30 dias.</div>`
@@ -573,6 +593,7 @@ function render(){
 function refresh(){if(!document.querySelector('.modal'))render();else{renderSide();renderList()}}
 
 $('#list').addEventListener('click',e=>{
+  const mb=e.target.closest('[data-menu]');if(mb){e.stopPropagation();const n=noteById(mb.dataset.menu);if(n)noteMenu(n,mb);return}
   const r=e.target.closest('[data-restore]');
   if(r){const n=byId('note',r.dataset.restore);n.deletedAt=null;if(n.folderId&&!F(n.folderId))n.folderId=null;touch('note',n);render();toast('Nota restaurada');return}
   const k=e.target.closest('[data-kill]');
@@ -581,7 +602,7 @@ $('#list').addEventListener('click',e=>{
   if(et){if(!et.classList.contains('arm')){et.classList.add('arm');et.textContent='Confirmar';return}trashed().forEach(purge);render();toast('Lixeira esvaziada');return}
   const n=e.target.closest('[data-note]');if(n&&ui.view.type!=='trash')openEditor(n.dataset.note);
 });
-$('#list').addEventListener('keydown',e=>{if(e.key==='Enter'){const n=e.target.closest('[data-note]');if(n&&ui.view.type!=='trash')openEditor(n.dataset.note)}});
+$('#list').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.target.closest('[data-menu]')){const n=e.target.closest('[data-note]');if(n&&ui.view.type!=='trash')openEditor(n.dataset.note)}});
 function purge(n){n.purged=true;n.html='';n.title='';touch('note',n)}
 
 /* ================= arrastar (computador) ================= */
@@ -628,6 +649,7 @@ function openEditor(id){
       <button class="ib" id="eBack" aria-label="Voltar">${I.back}</button><span class="sp"></span>
       <span class="status" id="eStat">Salvo</span>
       <button class="ib ${cur.pinned?'on':''}" id="ePin" aria-label="Fixar" title="Fixar no topo">${I.pin}</button>
+      <button class="ib ${cur.archived?'on':''}" id="eArc" aria-label="Arquivar" title="${cur.archived?'Desarquivar':'Arquivar'}">${I.archive}</button>
       <button class="ib" id="eDel" aria-label="Mover para a lixeira" title="Mover para a lixeira">${I.trash}</button>
     </div>
     <div class="tools" id="tools">
@@ -662,6 +684,7 @@ function openEditor(id){
   $('#eFolder').onchange=e=>{cur.folderId=e.target.value||null;touch('note',cur)};
   $('#eBack').onclick=closeEditor;
   $('#ePin').onclick=e=>{cur.pinned=!cur.pinned;e.currentTarget.classList.toggle('on',cur.pinned);touch('note',cur)};
+  $('#eArc').onclick=()=>{commit();const n=cur;n.archived=!n.archived;chgNote(n);closeEditor();toast(n.archived?'Nota arquivada':'Nota desarquivada',()=>{n.archived=!n.archived;chgNote(n);render()})};
   $('#eDel').onclick=()=>{commit();const n=cur;n.deletedAt=Date.now();touch('note',n);closeEditor();toast('Nota movida para a lixeira',()=>{n.deletedAt=null;touch('note',n);render()})};
   backdrop(ov,closeEditor);
   // links e checklist
@@ -762,6 +785,37 @@ function setupSideDrag(){
   box.addEventListener('pointerup',end);box.addEventListener('pointercancel',end);
 }
 let sideJustDragged=false;
+const chgNote=n=>touch('note',n);const noteById=id=>byId('note',id);
+/* ---------- menu da nota: pasta, tags, fixar, arquivar e lixeira sem abrir ---------- */
+function noteMenu(n,anchor){
+  const p=pop(anchor);p.classList.add('nmpop');anchor.classList.add('on');
+  const draw=()=>{
+    const tl=tagList();
+    p.innerHTML=`<div class="mh">Pasta</div>`
+      +`<button class="row" data-mf="">${dot('')}<span class="rn">Sem pasta</span><span class="ck">${!F(n.folderId)?'✓':''}</span></button>`
+      +flatFolders().map(({f,depth})=>`<button class="row" data-mf="${f.id}" style="padding-left:${8+depth*14}px">${dot(f.color)}<span class="rn">${esc(f.name)}</span><span class="ck">${n.folderId===f.id?'✓':''}</span></button>`).join('')
+      +`<div class="mh">Tags</div>`
+      +(tl.length?tl.map(t=>`<button class="row" data-mt="${t.id}">${dot(t.color)}<span class="rn">${esc(t.name)}</span><span class="ck">${n.tags.includes(t.id)?'✓':''}</span></button>`).join(''):`<div class="hint">Nenhuma tag criada ainda</div>`)
+      +`<div class="msep"></div>`
+      +`<button class="row" data-ma="pin">${I.pin}${n.pinned?'Desafixar':'Fixar no topo'}</button>`
+      +`<button class="row" data-ma="arc">${I.archive}${n.archived?'Desarquivar':'Arquivar'}</button>`
+      +`<button class="row" data-ma="del">${I.trash}Mover para a lixeira</button>`;
+  };
+  draw();
+  const r=p.getBoundingClientRect();
+  p.style.left=Math.max(8,Math.min(anchor.getBoundingClientRect().right-r.width,innerWidth-r.width-8))+'px';
+  if(r.bottom>innerHeight-8)p.style.top=Math.max(8,innerHeight-8-r.height)+'px';
+  const mo=new MutationObserver(()=>{if(!document.body.contains(p)){anchor.classList.remove('on');mo.disconnect()}});mo.observe(document.body,{childList:true});
+  p.onclick=e=>{
+    const f=e.target.closest('[data-mf]'),t=e.target.closest('[data-mt]'),a=e.target.closest('[data-ma]');
+    if(f){n.folderId=f.dataset.mf||null;chgNote(n);closePop();render();toast(`Movida para ${F(n.folderId)?F(n.folderId).name:'Sem pasta'}`);return}
+    if(t){const id=t.dataset.mt;n.tags=n.tags.includes(id)?n.tags.filter(x=>x!==id):[...n.tags,id];chgNote(n);draw();renderSide();renderTagbar();renderList();return}
+    if(!a)return;closePop();
+    if(a.dataset.ma==='pin'){n.pinned=!n.pinned;chgNote(n);render();toast(n.pinned?'Nota fixada no topo':'Nota desafixada')}
+    if(a.dataset.ma==='arc'){n.archived=!n.archived;chgNote(n);render();toast(n.archived?'Nota arquivada':'Nota desarquivada',()=>{n.archived=!n.archived;chgNote(n);render()})}
+    if(a.dataset.ma==='del'){n.deletedAt=Date.now();chgNote(n);render();toast('Nota movida para a lixeira',()=>{n.deletedAt=null;chgNote(n);render()})}
+  };
+}
 function backdrop(ov,fn){let d=false;ov.addEventListener('pointerdown',e=>{d=e.target===ov});ov.addEventListener('click',e=>{if(e.target===ov&&d)fn();d=false})}
 /* ---------- arrastar itens de lista e checklist ---------- */
 function setupReorder(C,dirty){
@@ -1028,7 +1082,7 @@ $('#newBtn').onclick=()=>{
   const min=Math.min(0,...live().map(n=>n.order||0));
   const now=Date.now();
   const n={id:uid(),title:'',html:'',folderId,tags,pinned:false,order:min-1,created:now,updated:now,deletedAt:null,purged:false};
-  S.notes.push(n);if(v.type==='trash')ui.view={type:'all'};
+  S.notes.push(n);if(v.type==='trash'||v.type==='archive')ui.view={type:'all'};
   if(folderId||tags.length)touch('note',n);
   openEditor(n.id);
 };
